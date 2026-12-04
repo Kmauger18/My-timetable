@@ -1,5 +1,4 @@
 import { createStore, newId } from './store.js';
-import { setupImporter } from './importer.js';
 
 /* ───────────────────────── Utilitaires ───────────────────────── */
 const $ = (s, r = document) => r.querySelector(s);
@@ -95,6 +94,7 @@ const state = {
   libTab: 'courses',
   editing: null,       // séance en cours d'édition
   range: null,         // plage affichée {days, startH, endH}
+  scrollToToday: true, // mobile : se placer sur le jour actuel au premier affichage
 };
 const isAdmin = () => !!state.user;
 const weekId = () => ymd(state.monday);
@@ -167,7 +167,23 @@ function computeRange() {
   return { days, startH, endH };
 }
 
+// Plusieurs mises à jour (cours, profs, salles, semaine…) arrivent souvent ensemble :
+// on les regroupe en un seul rendu par image.
+let renderQueued = false;
 function render() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; renderNow(); });
+}
+
+let importerPromise;
+function getImporter() {
+  importerPromise ||= import('./importer.js').then((m) =>
+    m.setupImporter({ state, toast, errMsg, setMonday, isoWeek, newId, normalizeWeek }));
+  return importerPromise;
+}
+
+function renderNow() {
   if (!state.store) return;
   state.range = computeRange();
   document.title = `${state.settings.title || 'My Timetable'} · S${isoWeek(state.monday)}`;
@@ -315,6 +331,14 @@ function renderDayList() {
     </section>`;
   }
   el.innerHTML = html;
+  if (state.scrollToToday && state.weekLoaded && window.matchMedia('(max-width: 760px)').matches) {
+    state.scrollToToday = false;
+    const t = el.querySelector('.dl-day.today');
+    if (t) {
+      const top = t.getBoundingClientRect().top + window.scrollY - ($('.topbar')?.offsetHeight || 0) - 8;
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  }
 }
 
 function renderSummary() {
@@ -752,7 +776,14 @@ function bindUI() {
   $('#clearWeekBtn').onclick = clearWeek;
   $('#libraryBtn').onclick = () => { renderLibrary(); openDialog('#libraryDialog'); };
   $('#settingsBtn').onclick = openSettings;
-  setupImporter({ state, toast, errMsg, setMonday, isoWeek, newId, normalizeWeek });
+  // Import PDF / photo : le module (et pdf.js) ne se charge qu'à la première utilisation
+  $('#importBtn').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (!files.length) return;
+    try { (await getImporter()).start(files); } catch (err) { toast('Impossible de charger l’import : ' + (err?.message || err), 'error'); }
+  };
 
   // Fermeture des dialogues
   document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDialog(e.target); });
@@ -816,6 +847,27 @@ function bindUI() {
     if (e.key === 'ArrowRight') setMonday(addDays(state.monday, 7));
   });
   window.addEventListener('hashchange', () => { if (readHash()) loadWeek(); });
+
+  // Mobile : balayer à gauche / à droite pour changer de semaine
+  let tx = 0, ty = 0, tt = 0;
+  const main = $('main');
+  main.addEventListener('touchstart', (e) => { const t = e.touches[0]; tx = t.clientX; ty = t.clientY; tt = Date.now(); }, { passive: true });
+  main.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0];
+    const dx = t.clientX - tx, dy = t.clientY - ty;
+    if (Date.now() - tt < 600 && Math.abs(dx) > 80 && Math.abs(dy) < 60 && !document.querySelector('dialog[open]')) {
+      setMonday(addDays(state.monday, dx < 0 ? 7 : -7));
+    }
+  }, { passive: true });
+
+  // Connexion réseau
+  const net = () => {
+    document.body.classList.toggle('offline', !navigator.onLine);
+    $('#offlineBadge').hidden = navigator.onLine;
+  };
+  window.addEventListener('online', () => { net(); toast('Connexion rétablie', 'success'); });
+  window.addEventListener('offline', () => { net(); toast('Hors connexion : affichage depuis le cache', 'error'); });
+  net();
 
   // Ligne « maintenant » rafraîchie chaque minute
   setInterval(() => state.store && renderGrid(), 60_000);

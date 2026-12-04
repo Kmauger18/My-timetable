@@ -51,7 +51,8 @@ Tout reste dans le forfait gratuit **Spark**.
 
 ### 3. Mettre en ligne (GitHub Pages)
 Dépôt → **Settings → Pages** → Source : *Deploy from a branch* → `main` / `(root)`.
-Adresse : `https://kmauger18.github.io/My-timetable/`
+Adresse : **https://timetable.kmauger.com** (sous-domaine de kmauger.com, fichier `CNAME`).
+DNS chez Squarespace : enregistrement `CNAME` `timetable` → `kmauger18.github.io`. Le domaine est aussi autorisé dans Firebase Authentication et dans la clé reCAPTCHA d'App Check.
 
 ## Structure des données (Firestore)
 
@@ -77,3 +78,12 @@ firestore.rules       règles de sécurité à publier dans Firebase
 sw.js, manifest.webmanifest   PWA / hors-ligne
 assets/logo.svg       logo
 ```
+
+## Performances
+
+- Les visiteurs ne chargent que l'essentiel : le module d'import, pdf.js et App Check (reCAPTCHA) ne sont téléchargés qu'au premier import.
+- Connexions anticipées et préchargement du SDK Firebase (`preconnect`, `modulepreload`).
+- Plusieurs mises à jour simultanées → un seul rendu par image.
+- Service worker : site en « réseau d'abord » avec repli sur le cache (hors ligne ou réseau lent > 3 s) ; SDK Firebase et pdf.js (URL versionnées) en cache permanent.
+- Cache Firestore persistant : l'emploi du temps s'affiche aussi sans réseau (badge « Hors ligne »).
+- Mobile : balayer à gauche/droite pour changer de semaine, placement automatique sur le jour actuel.

@@ -28,15 +28,6 @@ class FirebaseStore {
     this.au = authM;
     const app = appM.initializeApp(firebaseConfig);
     this.app = app;
-    if (appCheckSiteKey) {
-      try {
-        const acM = await import(SDK + 'firebase-app-check.js');
-        acM.initializeAppCheck(app, {
-          provider: new acM.ReCaptchaEnterpriseProvider(appCheckSiteKey),
-          isTokenAutoRefreshEnabled: true,
-        });
-      } catch (e) { console.warn('App Check non initialisé', e); }
-    }
     try {
       // Cache hors-ligne : l'emploi du temps reste consultable sans réseau.
       this.db = fsM.initializeFirestore(app, {
@@ -107,6 +98,16 @@ class FirebaseStore {
   // Lecture d'une image par l'IA (Gemini via Firebase AI Logic).
   async readImage(prompt, image) {
     if (!this.aiM) {
+      // App Check (reCAPTCHA) n'est chargé que pour l'IA : les simples visiteurs ne le téléchargent pas.
+      if (appCheckSiteKey) {
+        try {
+          const acM = await import(SDK + 'firebase-app-check.js');
+          acM.initializeAppCheck(this.app, {
+            provider: new acM.ReCaptchaEnterpriseProvider(appCheckSiteKey),
+            isTokenAutoRefreshEnabled: false,
+          });
+        } catch (e) { console.warn('App Check non initialisé', e); }
+      }
       this.aiM = await import(SDK + 'firebase-ai.js');
       this.ai = this.aiM.getAI(this.app, { backend: new this.aiM.GoogleAIBackend() });
     }

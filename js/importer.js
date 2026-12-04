@@ -132,13 +132,6 @@ export function setupImporter(ctx) {
     return state.lib[kind].find((i) => norm(i.name) === n || (i.code && norm(i.code) === n)) || null;
   };
 
-  $('#importBtn').onclick = () => $('#importFile').click();
-  $('#importFile').onchange = async (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
-    if (files.length) start(files);
-  };
-
   async function start(files) {
     pages = [];
     current = 0;
@@ -342,6 +335,8 @@ export function setupImporter(ctx) {
     toast(`${targets.length} semaine(s) importée(s)${extra ? ` · créés : ${extra}` : ''}`, 'success');
     setMonday(targets[0].monday);
   }
+
+  return { start };
 }
 
 // Exposé pour les tests

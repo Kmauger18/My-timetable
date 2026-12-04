@@ -343,3 +343,21 @@ body.is-admin .day-col:hover { background-color: color-mix(in srgb, var(--primar
   .import-table td { border: 0; }
   .import-table td:nth-child(4), .import-table td:nth-child(5), .import-table td:nth-child(6), .import-table td:nth-child(7) { grid-column: span 2; }
 }
+
+/* ───── Divers ───── */
+.offline-badge { background: #fde8e8; color: #b91c1c; }
+.noscript { text-align: center; padding: 24px; color: var(--muted); }
+html { scroll-padding-top: 90px; -webkit-tap-highlight-color: transparent; }
+main { touch-action: pan-y; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+.btn:focus-visible, .icon-btn:focus-visible, .sess:focus-visible, .dl-sess:focus-visible, .tab:focus-visible, .week-label:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .brand { gap: 9px; }
+  .brand-text { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .brand-text .badge { font-size: 10px; padding: 1px 6px; }
+  .brand h1 { font-size: 16.5px; }
+}
